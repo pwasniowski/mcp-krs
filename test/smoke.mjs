@@ -67,6 +67,12 @@ let statusAktualny;
   const st = r.structuredContent?.citations?.[0]?.status;
   if (statusAktualny && st !== statusAktualny)
     p.push(`status z odpisu pelnego (${st}) != status z aktualnego (${statusAktualny})`);
+  // Regresja zgloszona przez uzytkownika (1.2.x): dla ORLEN pusty NIP/REGON i falszywe "rozwiazana".
+  const txtFull = String(r.content?.[0]?.text ?? "");
+  if (!txtFull.includes("7740001454")) p.push("odpis pelny bez NIP 7740001454");
+  if (!txtFull.includes("610188201")) p.push("odpis pelny bez REGON 610188201");
+  if (/rozwi[aą]zan/i.test(String(st ?? ""))) p.push(`status = ${st} (spolka aktywna)`);
+  if (/status[^\n]{0,40}rozwi[aą]zan/i.test(txtFull)) p.push("tekst odpisu pelnego podaje status 'rozwiazana'");
   zapisz("get_entity_full: odpis pelny tej samej spolki", "get_entity_full", p);
 }
 {
