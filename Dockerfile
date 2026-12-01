@@ -1,5 +1,9 @@
 # Dockerfile — lets Glama (or any sandbox) build and introspect this MCP server.
-# The server is published on npm; this installs it and runs its stdio entrypoint.
+# Builds from the repository source (github.com/pwasniowski/mcp-krs), so it does not depend
+# on an npm release under the @legal-link scope.
 FROM node:20-slim
-RUN npm install -g @matematicsolutions/mcp-krs
-ENTRYPOINT ["mcp-krs"]
+WORKDIR /app
+COPY package.json package-lock.json tsconfig.json ./
+COPY src ./src
+RUN npm ci && npm run build && npm prune --omit=dev
+ENTRYPOINT ["node", "/app/dist/index.js"]

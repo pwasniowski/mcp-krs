@@ -1,0 +1,47 @@
+{
+  "_opis": "Fikstura odpisu aktualnego z rejestru S (stowarzyszenie), ksztalt wg API KRS OdpisAktualny. Wszystkie dane FIKCYJNE; osoby zamaskowane jak w API KRS (pierwsza litera + gwiazdki). NIE jest to zapis odpowiedzi z zywego API.",
+  "odpis": {
+    "rodzaj": "Aktualny",
+    "naglowekA": {
+      "rejestr": "RejS",
+      "numerKRS": "0000123456",
+      "dataCzasOdpisu": "01.12.2026 09:00:00",
+      "stanZDnia": "01.12.2026",
+      "dataRejestracjiWKRS": "12.03.2005",
+      "numerOstatniegoWpisu": 14,
+      "dataOstatniegoWpisu": "02.06.2025",
+      "oznaczenieSaduDokonujacegoOstatniegoWpisu": "SAD REJONOWY DLA M. ST. WARSZAWY W WARSZAWIE, XII WYDZIAL GOSPODARCZY KRAJOWEGO REJESTRU SADOWEGO"
+    },
+    "dane": {
+      "dzial1": {
+        "danePodmiotu": {
+          "formaPrawna": "STOWARZYSZENIE",
+          "identyfikatory": { "regon": "012345678" },
+          "nazwa": "STOWARZYSZENIE PRZYKLADOWE",
+          "czyPosiadaStatusOPP": true
+        },
+        "siedzibaIAdres": {
+          "siedziba": { "kraj": "POLSKA", "wojewodztwo": "MAZOWIECKIE", "powiat": "M. ST. WARSZAWA", "gmina": "M. ST. WARSZAWA", "miejscowosc": "WARSZAWA" },
+          "adres": { "ulica": "UL. TESTOWA", "nrDomu": "5", "nrLokalu": "2", "miejscowosc": "WARSZAWA", "kodPocztowy": "00-001", "poczta": "WARSZAWA", "kraj": "POLSKA" }
+        },
+        "organSprawujacyNadzor": { "nazwa": "PREZYDENT M. ST. WARSZAWY" }
+      },
+      "dzial2": {
+        "reprezentacja": {
+          "nazwaOrganu": "ZARZĄD",
+          "sposobReprezentacji": "DO REPREZENTOWANIA STOWARZYSZENIA UPOWAŻNIONYCH JEST DWÓCH CZŁONKÓW ZARZĄDU DZIAŁAJĄCYCH ŁĄCZNIE.",
+          "sklad": [
+            { "nazwisko": { "nazwiskoICzlon": "K*******" }, "imiona": { "imie": "J***" }, "identyfikator": { "pesel": "8**********" }, "funkcjaWOrganie": "PREZES ZARZĄDU", "czyZawieszona": false },
+            { "nazwisko": { "nazwiskoICzlon": "N*****" }, "imiona": { "imie": "A****", "imieDrugie": "M****" }, "identyfikator": { "pesel": "9**********" }, "funkcjaWOrganie": "SKARBNIK", "czyZawieszona": true }
+          ]
+        },
+        "organNadzoru": [
+          { "nazwa": "KOMISJA REWIZYJNA", "sklad": [ { "nazwisko": { "nazwiskoICzlon": "W****" }, "imiona": { "imie": "T*****" } } ] }
+        ]
+      },
+      "dzial3": {
+        "przedmiotDzialalnosci": {}
+      }
+    }
+  }
+}

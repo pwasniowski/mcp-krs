@@ -3,6 +3,52 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-01
+
+Repozytorium przeniesione do github.com/pwasniowski/mcp-krs, paczka `@legal-link/mcp-krs`.
+Poprawki po zgloszeniu uzytkownika testujacego zywe konektory (KRS 0000028860).
+Weryfikacja: testy offline na fiksturach w ksztalcie OdpisPelny/OdpisAktualny (zywe API KRS
+niedostepne ze srodowiska, w ktorym przygotowano te zmiane - NIE zweryfikowane na zywo).
+
+### Fixed
+
+- **`get_entity_full`**: stan biezacy liczony z CALEGO odpisu pelnego (`migawka()` w nowym
+  `src/odpis.ts`): tylko wpisy bez `nrWpisuWykr`, kolejnosc wg `nrWpisuWprow`, obiekty z kilku
+  biezacych wpisow scalane (np. REGON z wpisu 1 i NIP dopisany pozniej - poprzednio brany byl
+  tylko ostatni wpis i REGON/NIP mogl zniknac). Adres, kapital, reprezentacja, organy nadzoru,
+  prokurenci i PKD sa teraz podawane z historii zamiast "nie sformatowane".
+- Kazde pole tekstowe przez `tekst()`: obiekt/tablica nigdy nie drukuje sie jako
+  `[object Object]`; pole nieustalone = `brak danych` (zamiast `?` albo zgadywania).
+- **Mapowanie osob z dzialu 2**: API KRS podaje `imiona.imie`/`imiona.imieDrugie` i
+  `funkcjaWOrganie` - kod czytal nieistniejace `nazwisko.pierwszeImie` i `funkcja`, wiec imiona
+  i funkcje nie byly wyswietlane. Dodane `rodzajProkury`, `czyZawieszona`, czlonek-osoba prawna.
+- Organ reprezentacji z `nazwaOrganu` (poprzednio `nazwa` - pole puste w API).
+- PKD z `kodDzial.kodKlasa.kodPodklasa` (poprzednio nieistniejace `kodPKD`).
+- `rejestr` bez wzgledu na wielkosc liter (`s` -> `S`); wartosc spoza P/S -> nowy kod
+  `invalid_rejestr` zamiast cichego przelaczenia na rejestr P.
+
+### Added
+
+- **Maskowanie danych osob przez zrodlo**: API KRS zwraca imiona/nazwiska jako pierwsza
+  litera + gwiazdki (konektor niczego nie maskuje). Gdy maskowanie wykryte, tekst wyniku mowi
+  to wprost i odsyla do oficjalnego odpisu (wyszukiwarka-krs.ms.gov.pl, ekrs.ms.gov.pl);
+  `structuredContent.dane_osob_zamaskowane_przez_zrodlo`.
+- `get_board` i `get_entity`: organy nadzoru (rada nadzorcza / komisja rewizyjna), status,
+  data stanu odpisu; rejestr S: organ sprawujacy nadzor z dzialu 1, status OPP.
+- `citations[].odpis_date` (stan na dzien odpisu).
+- Status `wykreslony z rejestru`, gdy naglowek odpisu niesie date wykreslenia.
+- Testy `test/odpis-parse.test.mjs` + fikstury `test/fixtures/` (odpis pelny duzej spolki z
+  historia, odpis aktualny rejestru S).
+
+### Changed
+
+- Paczka `@matematicsolutions/mcp-krs` -> `@legal-link/mcp-krs`; `repository`/`homepage`/`bugs`,
+  `server.json` (`io.github.pwasniowski/mcp-krs`), `glama.json`, User-Agent -> pwasniowski.
+- README: instalacja `npx -y github:pwasniowski/mcp-krs` + konfiguracja Claude Desktop.
+- `release.yml`: tylko reczne uruchomienie (workflow_dispatch); brak sekretu `NPM_TOKEN` =
+  publikacja npm pominieta z komunikatem (run zielony), bez publikacji w MCP Registry.
+- Dockerfile buduje serwer ze zrodel repo (nie zalezy od wydania na npm).
+
 ## [1.2.2] - 2026-10-13
 
 Aktualizacja zaleznosci (bezpieczenstwo). Bez zmian w kodzie serwera i w kontrakcie narzedzi.

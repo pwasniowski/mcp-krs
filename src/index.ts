@@ -21,6 +21,20 @@ import {
     ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import { fetchJson, bladJakoWynik, KrsError, type KrsErrorCode } from "./krs-http.js";
+import {
+    BRAK,
+    daneOsobZamaskowane,
+    formatAdres,
+    formatPkd,
+    liniePrezentacji,
+    migawka,
+    naglowek,
+    podstawowe,
+    statusOdpisu,
+    tekst,
+    wartosciHistoryczne,
+    type Odpis,
+} from "./odpis.js";
 
 // ---------------------------------------------------------------------------
 // HTTP client
@@ -31,7 +45,7 @@ const BASE_URL = (process.env.KRS_BASE_URL ?? "https://api-krs.ms.gov.pl/api/krs
 const KRS_UI_BASE = "https://wyszukiwarka-krs.ms.gov.pl/krs/PrzegladKrsRoz";
 const HTTP_TIMEOUT_MS = 30000;
 const DEFAULT_USER_AGENT =
-    "mcp-krs/1.0 (+https://github.com/matematicsolutions/mcp-krs)";
+    "mcp-krs/1.3 (+https://github.com/pwasniowski/mcp-krs)";
 
 // Throttle 500ms - api-krs.ms.gov.pl wytrzymuje wiecej, ale grzecznie.
 const MIN_INTERVAL_MS = 500;
@@ -77,99 +91,8 @@ function krsUiUrl(krs: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// Domain types - czastkowe modelowanie odpowiedzi MS API
-// (pelna struktura ma > 100 pol, my pickujemy te najwazniejsze dla kancelarii)
+// Parsowanie odpisu - src/odpis.ts (czyste funkcje, testowane bez serwera)
 // ---------------------------------------------------------------------------
-
-interface NaglowekA {
-    rejestr?: string;
-    numerKRS?: string;
-    dataCzasOdpisu?: string;
-    stanZDnia?: string;
-    dataRejestracjiWKRS?: string;
-    numerOstatniegoWpisu?: number;
-    dataOstatniegoWpisu?: string;
-    oznaczenieSaduDokonujacegoOstatniegoWpisu?: string;
-}
-
-interface DanePodmiotu {
-    formaPrawna?: string;
-    identyfikatory?: { regon?: string; nip?: string };
-    nazwa?: string;
-    czyPosiadaStatusOPP?: boolean;
-}
-
-interface Adres {
-    ulica?: string;
-    nrDomu?: string;
-    nrLokalu?: string;
-    miejscowosc?: string;
-    kodPocztowy?: string;
-    poczta?: string;
-    kraj?: string;
-}
-
-interface SiedzibaIAdres {
-    siedziba?: {
-        kraj?: string;
-        wojewodztwo?: string;
-        powiat?: string;
-        gmina?: string;
-        miejscowosc?: string;
-    };
-    adres?: Adres;
-    adresPocztyElektronicznej?: string;
-    adresStronyInternetowej?: string;
-}
-
-interface OsobaSkladuOrganu {
-    nazwisko?: { nazwiskoICzlon?: string; pierwszeImie?: string; drugieImie?: string };
-    funkcja?: string;
-}
-
-interface Organ {
-    nazwa?: string;
-    sklad?: OsobaSkladuOrganu[];
-    sposobReprezentacji?: string;
-}
-
-interface OdpisData {
-    dzial1?: {
-        danePodmiotu?: DanePodmiotu;
-        siedzibaIAdres?: SiedzibaIAdres;
-        kapital?: {
-            wysokoscKapitaluZakladowego?: { wartosc?: string; waluta?: string };
-            wysokoscKapitaluWplaconego?: { wartosc?: string; waluta?: string };
-            iloscAkcji?: string;
-            wartoscNominalnaAkcji?: { wartosc?: string; waluta?: string };
-        };
-    };
-    dzial2?: {
-        reprezentacja?: Organ;
-        organNadzoru?: Organ[];
-        prokurenci?: OsobaSkladuOrganu[];
-    };
-    dzial3?: {
-        przedmiotDzialalnosci?: {
-            przedmiotPrzewazajacejDzialalnosci?: { kodPKD?: string; opis?: string }[];
-            przedmiotPozostalejDzialalnosci?: { kodPKD?: string; opis?: string }[];
-        };
-    };
-    dzial6?: {
-        likwidacja?: unknown;
-        rozwiazanieUniewaznienie?: unknown;
-        zawieszenieDzialalnosci?: unknown;
-        postepowanieUpadlosciowe?: unknown;
-    };
-}
-
-interface Odpis {
-    rodzaj?: string;
-    naglowekA?: NaglowekA;
-    // Odpis pelny niesie naglowekP (zmierzone na zywo 2026-10-13), nie naglowekA.
-    naglowekP?: { dataCzasOdpisu?: string; stanZDnia?: string };
-    dane?: OdpisData;
-}
 
 interface OdpisResponse {
     odpis?: Odpis;
@@ -192,110 +115,37 @@ interface KrsCitation {
     miejscowosc?: string;
     sad_rejestrowy?: string;
     rejestr?: string;
+    odpis_date?: string;
 }
 
-/**
- * Czy sekcja niesie BIEZACY wpis z trescia. Do 2026-10-13 `detectStatus` sprawdzal samo
- * istnienie obiektu, a odpis pelny ma `dzial6.rozwiazanieUniewaznienie` jako PUSTY kontener
- * `{ okreslenieOkolicznosci: [] }` (zmierzone na zywo) - aktywna spolka wychodzila jako
- * "rozwiazana". Wpis z `nrWpisuWykr` jest wykreslony, czyli nieaktualny.
- */
-function maBiezacaTresc(x: unknown): boolean {
-    if (x === null || x === undefined) return false;
-    if (typeof x === "string") return x.trim() !== "";
-    if (typeof x === "number") return true;
-    if (typeof x === "boolean") return x;
-    if (Array.isArray(x)) return x.some(maBiezacaTresc);
-    if (typeof x === "object") {
-        const o = x as Record<string, unknown>;
-        if (o.nrWpisuWykr) return false;
-        return Object.entries(o).some(
-            ([k, v]) => !k.startsWith("nrWpisu") && maBiezacaTresc(v),
-        );
-    }
-    return false;
-}
-
-function detectStatus(d?: OdpisData): string {
-    if (!d?.dzial6) return "aktywny";
-    const d6 = d.dzial6;
-    if (maBiezacaTresc(d6.postepowanieUpadlosciowe)) return "upadlosc";
-    if (maBiezacaTresc(d6.likwidacja)) return "likwidacja";
-    if (maBiezacaTresc(d6.rozwiazanieUniewaznienie)) return "rozwiazana";
-    if (maBiezacaTresc(d6.zawieszenieDzialalnosci)) return "zawieszona";
-    return "aktywny";
-}
-
-/**
- * Odpis pelny trzyma pola jako TABLICE HISTORII: `[{ <pole>: wartosc, nrWpisuWprow, nrWpisuWykr? }]`.
- * Wartosc biezaca = ostatni wpis bez `nrWpisuWykr`. Pole juz skalarne (odpis aktualny) przechodzi.
- */
-function biezaca<T>(pole: unknown, klucz: string): T | undefined {
-    if (!Array.isArray(pole)) return pole as T | undefined;
-    const aktualne = pole.filter(
-        (e) => e && typeof e === "object" && !(e as Record<string, unknown>).nrWpisuWykr,
-    );
-    const ostatni = aktualne[aktualne.length - 1] as Record<string, unknown> | undefined;
-    return ostatni?.[klucz] as T | undefined;
-}
-
-/** Odpis pelny -> naglowek podmiotu z biezacych wpisow (reszta dzialow zostaje nieformatowana). */
-function naglowekZPelnego(odpis: Odpis): Odpis {
-    const dp = odpis.dane?.dzial1?.danePodmiotu as Record<string, unknown> | undefined;
-    if (!dp) return odpis;
-    const danePodmiotu = {
-        ...dp,
-        nazwa: biezaca<string>(dp.nazwa, "nazwa"),
-        formaPrawna: biezaca<string>(dp.formaPrawna, "formaPrawna"),
-        identyfikatory: biezaca<{ nip?: string; regon?: string }>(
-            dp.identyfikatory,
-            "identyfikatory",
-        ),
-    } as DanePodmiotu;
-    const adres = odpis.dane?.dzial1?.siedzibaIAdres?.adres;
-    return {
-        ...odpis,
-        dane: {
-            ...odpis.dane,
-            dzial1: {
-                ...odpis.dane?.dzial1,
-                danePodmiotu,
-                // adres z historia: nie zgadujemy ksztaltu - lepiej brak niz smieci w citation
-                ...(Array.isArray(adres) && { siedzibaIAdres: undefined }),
-            },
-        },
-    };
-}
-
+/** `odpis` musi byc stanem biezacym (odpis aktualny albo `migawka()` odpisu pelnego). */
 function buildCitation(krs: string, odpis: Odpis): KrsCitation {
-    const dp = odpis.dane?.dzial1?.danePodmiotu;
-    const adr = odpis.dane?.dzial1?.siedzibaIAdres?.adres;
-    const nazwa = dp?.nazwa ?? `KRS ${krs}`;
-    const forma = dp?.formaPrawna;
-    const title = forma ? `${nazwa} (${forma})` : nazwa;
+    const p = podstawowe(odpis);
+    const n = naglowek(odpis);
+    const nazwa = p.nazwa ?? `KRS ${krs}`;
+    const title = p.formaPrawna ? `${nazwa} (${p.formaPrawna})` : nazwa;
     const snippetParts: string[] = [];
-    if (adr?.miejscowosc) snippetParts.push(adr.miejscowosc);
-    if (dp?.identyfikatory?.nip)
-        snippetParts.push(`NIP ${dp.identyfikatory.nip}`);
-    if (dp?.identyfikatory?.regon)
-        snippetParts.push(`REGON ${dp.identyfikatory.regon}`);
+    if (p.miejscowosc) snippetParts.push(p.miejscowosc);
+    if (p.nip) snippetParts.push(`NIP ${p.nip}`);
+    if (p.regon) snippetParts.push(`REGON ${p.regon}`);
+    const sad = tekst(n.oznaczenieSaduDokonujacegoOstatniegoWpisu);
+    const rejestr = tekst(n.rejestr);
+    const data = tekst(n.stanZDnia) ?? tekst(n.dataCzasOdpisu);
 
     return {
         title,
         url: krsUiUrl(krs),
         ...(snippetParts.length && { snippet: snippetParts.join(" · ") }),
         krs,
-        ...(dp?.nazwa && { nazwa: dp.nazwa }),
-        ...(dp?.identyfikatory?.nip && { nip: dp.identyfikatory.nip }),
-        ...(dp?.identyfikatory?.regon && { regon: dp.identyfikatory.regon }),
-        ...(forma && { forma_prawna: forma }),
-        status: detectStatus(odpis.dane),
-        ...(adr?.miejscowosc && { miejscowosc: adr.miejscowosc }),
-        ...(odpis.naglowekA?.oznaczenieSaduDokonujacegoOstatniegoWpisu && {
-            sad_rejestrowy:
-                odpis.naglowekA.oznaczenieSaduDokonujacegoOstatniegoWpisu,
-        }),
-        ...(odpis.naglowekA?.rejestr && { rejestr: odpis.naglowekA.rejestr }),
+        ...(p.nazwa && { nazwa: p.nazwa }),
+        ...(p.nip && { nip: p.nip }),
+        ...(p.regon && { regon: p.regon }),
+        ...(p.formaPrawna && { forma_prawna: p.formaPrawna }),
+        status: statusOdpisu(odpis),
+        ...(p.miejscowosc && { miejscowosc: p.miejscowosc }),
+        ...(sad && { sad_rejestrowy: sad }),
+        ...(rejestr && { rejestr }),
+        ...(data && { odpis_date: data }),
     };
 }
 
@@ -320,133 +170,88 @@ function provenance(source: string, odpis: Odpis, processing: string) {
 
 const PROCESSING_ENTITY =
     "Odpis aktualny z API KRS MS bez zmian merytorycznych; konektor wybral pola (dane podmiotu, " +
-    "adres, kapital, reprezentacja, PKD), wyliczyl status z dzialu 6 i zbudowal citations.";
+    "adres, kapital, reprezentacja, organy nadzoru, prokurenci, PKD), wyliczyl status z dzialu 6 " +
+    "i zbudowal citations. Dane osob fizycznych w postaci, w jakiej poda je zrodlo (API KRS je maskuje).";
 const PROCESSING_ENTITY_FULL =
-    "Odpis pelny z API KRS MS; konektor wybral biezace wpisy naglowka podmiotu (bez " +
-    "nrWpisuWykr), wyliczyl status z niewykreslonych wpisow dzialu 6 i nie formatuje historii.";
+    "Odpis pelny z API KRS MS; konektor wyliczyl stan biezacy z historii wpisow (tylko wpisy bez " +
+    "nrWpisuWykr, najnowszy nrWpisuWprow), wyliczyl status z niewykreslonych wpisow dzialu 6, " +
+    "podal poprzednie nazwy; pelnej historii wpisow nie formatuje.";
 const PROCESSING_BOARD =
     "Odpis aktualny z API KRS MS bez zmian merytorycznych; konektor wybral tylko dzial 2 " +
-    "(reprezentacja, sposob reprezentacji, prokurenci) i zbudowal citations.";
+    "(reprezentacja, sposob reprezentacji, organy nadzoru, prokurenci) i zbudowal citations. " +
+    "Dane osob fizycznych w postaci, w jakiej poda je zrodlo (API KRS je maskuje).";
 
 // ---------------------------------------------------------------------------
-// Text formatters
+// Text formatters - kazde pole przez tekst(): nigdy "[object Object]", brak = "brak danych"
 // ---------------------------------------------------------------------------
 
-function osobaAsText(o: OsobaSkladuOrganu): string {
-    const n = o.nazwisko;
-    const name = [n?.pierwszeImie, n?.drugieImie, n?.nazwiskoICzlon]
-        .filter(Boolean)
-        .join(" ");
-    return o.funkcja ? `${name} (${o.funkcja})` : name || "(brak nazwiska)";
-}
-
-function formatAdres(a?: Adres): string {
-    if (!a) return "?";
-    const street = [a.ulica, a.nrDomu].filter(Boolean).join(" ");
-    const lokal = a.nrLokalu ? ` lok. ${a.nrLokalu}` : "";
-    const city = [a.kodPocztowy, a.miejscowosc].filter(Boolean).join(" ");
-    return `${street}${lokal}, ${city}`;
-}
-
-function formatEntity(krs: string, odpis: Odpis): string {
-    const dp = odpis.dane?.dzial1?.danePodmiotu;
-    const adres = odpis.dane?.dzial1?.siedzibaIAdres?.adres;
-    const kapital = odpis.dane?.dzial1?.kapital;
-    const reprezentacja = odpis.dane?.dzial2?.reprezentacja;
-    const prokurenci = odpis.dane?.dzial2?.prokurenci ?? [];
-    const status = detectStatus(odpis.dane);
+/** `odpis` = stan biezacy (odpis aktualny albo migawka odpisu pelnego). */
+function formatEntity(krs: string, odpis: Odpis, tytul?: string): string {
+    const p = podstawowe(odpis);
+    const n = naglowek(odpis);
+    const d1 = odpis.dane?.dzial1;
+    const kapital = d1?.kapital?.wysokoscKapitaluZakladowego;
+    const opp = d1?.danePodmiotu?.czyPosiadaStatusOPP;
 
     const lines: string[] = [
-        `=== ${odpis.rodzaj ?? "Odpis"} KRS ${krs} ===`,
+        tytul ?? `=== Odpis ${tekst(odpis.rodzaj) ?? "aktualny"} KRS ${krs} ===`,
         "",
-        `Nazwa        : ${dp?.nazwa ?? "?"}`,
-        `Forma prawna : ${dp?.formaPrawna ?? "?"}`,
-        `NIP          : ${dp?.identyfikatory?.nip ?? "?"}`,
-        `REGON        : ${dp?.identyfikatory?.regon ?? "?"}`,
-        `Status       : ${status}`,
-        `Adres        : ${formatAdres(adres)}`,
+        `Nazwa        : ${p.nazwa ?? BRAK}`,
+        `Forma prawna : ${p.formaPrawna ?? BRAK}`,
+        `NIP          : ${p.nip ?? BRAK}`,
+        `REGON        : ${p.regon ?? BRAK}`,
+        `Status       : ${statusOdpisu(odpis)}`,
+        `Adres        : ${formatAdres(d1?.siedzibaIAdres?.adres)}`,
+        `Rejestr      : ${tekst(n.rejestr) ?? BRAK}`,
     ];
-    if (dp?.czyPosiadaStatusOPP) {
-        lines.push("Status OPP   : TAK (organizacja pozytku publicznego)");
-    }
-    if (kapital?.wysokoscKapitaluZakladowego?.wartosc) {
-        const k = kapital.wysokoscKapitaluZakladowego;
-        lines.push(`Kapital zakl.: ${k.wartosc} ${k.waluta ?? ""}`.trim());
-    }
+    if (opp === true) lines.push("Status OPP   : TAK (organizacja pozytku publicznego)");
+    const kw = tekst(kapital?.wartosc);
+    if (kw) lines.push(`Kapital zakl.: ${kw} ${tekst(kapital?.waluta) ?? ""}`.trim());
+    const nadzor = tekst(d1?.organSprawujacyNadzor?.nazwa);
+    if (nadzor) lines.push(`Organ nadzoru (dzial 1): ${nadzor}`);
 
-    lines.push("", "--- Reprezentacja (dzial 2) ---");
-    if (reprezentacja?.sposobReprezentacji) {
-        lines.push(`Sposob : ${reprezentacja.sposobReprezentacji}`);
-    }
-    if (reprezentacja?.nazwa) {
-        lines.push(`Organ  : ${reprezentacja.nazwa}`);
-    }
-    if (reprezentacja?.sklad?.length) {
-        lines.push("Sklad  :");
-        for (const o of reprezentacja.sklad) {
-            lines.push(`  - ${osobaAsText(o)}`);
-        }
-    } else {
-        lines.push("(Brak danych o skladzie organu w odpisie)");
-    }
-    if (prokurenci.length > 0) {
-        lines.push("", "Prokurenci:");
-        for (const p of prokurenci) lines.push(`  - ${osobaAsText(p)}`);
-    }
+    lines.push("", "--- Reprezentacja (dzial 2) ---", ...liniePrezentacji(odpis.dane));
 
-    const dzial3 = odpis.dane?.dzial3?.przedmiotDzialalnosci;
-    if (dzial3?.przedmiotPrzewazajacejDzialalnosci?.length) {
+    const pd = odpis.dane?.dzial3?.przedmiotDzialalnosci;
+    const glowne = Array.isArray(pd?.przedmiotPrzewazajacejDzialalnosci)
+        ? pd.przedmiotPrzewazajacejDzialalnosci
+        : [];
+    const pozostale = Array.isArray(pd?.przedmiotPozostalejDzialalnosci)
+        ? pd.przedmiotPozostalejDzialalnosci
+        : [];
+    if (glowne.length || pozostale.length) {
         lines.push("", "--- Przedmiot dzialalnosci (PKD) ---");
-        const main = dzial3.przedmiotPrzewazajacejDzialalnosci[0];
-        if (main) lines.push(`Przewazajacy: ${main.kodPKD ?? ""} - ${main.opis ?? ""}`);
-        const pozostale = dzial3.przedmiotPozostalejDzialalnosci ?? [];
-        if (pozostale.length > 0) {
-            lines.push(`Pozostalych pozycji PKD: ${pozostale.length}`);
-        }
+        lines.push(`Przewazajacy: ${glowne.length ? formatPkd(glowne[0]) : BRAK}`);
+        if (pozostale.length) lines.push(`Pozostalych pozycji PKD: ${pozostale.length}`);
     }
 
     lines.push("", `URL rejestru: ${krsUiUrl(krs)}`);
-    if (odpis.naglowekA?.dataRejestracjiWKRS) {
-        lines.push(`Data wpisu  : ${odpis.naglowekA.dataRejestracjiWKRS}`);
-    }
-    if (odpis.naglowekA?.dataOstatniegoWpisu) {
-        lines.push(
-            `Ostatni wpis: ${odpis.naglowekA.dataOstatniegoWpisu} (Nr ${odpis.naglowekA.numerOstatniegoWpisu ?? "?"})`,
-        );
-    }
-    if (odpis.naglowekA?.oznaczenieSaduDokonujacegoOstatniegoWpisu) {
-        lines.push(
-            `Sad rej.    : ${odpis.naglowekA.oznaczenieSaduDokonujacegoOstatniegoWpisu}`,
-        );
-    }
+    const stan = tekst(n.stanZDnia);
+    if (stan) lines.push(`Stan na dzien: ${stan}`);
+    const czas = tekst(n.dataCzasOdpisu);
+    if (czas) lines.push(`Odpis z     : ${czas}`);
+    const rej = tekst(n.dataRejestracjiWKRS);
+    if (rej) lines.push(`Data wpisu  : ${rej}`);
+    const ost = tekst(n.dataOstatniegoWpisu);
+    if (ost) lines.push(`Ostatni wpis: ${ost} (Nr ${tekst(n.numerOstatniegoWpisu) ?? BRAK})`);
+    const sad = tekst(n.oznaczenieSaduDokonujacegoOstatniegoWpisu);
+    if (sad) lines.push(`Sad rej.    : ${sad}`);
     return lines.join("\n");
 }
 
 function formatBoardOnly(krs: string, odpis: Odpis): string {
-    const dp = odpis.dane?.dzial1?.danePodmiotu;
-    const reprezentacja = odpis.dane?.dzial2?.reprezentacja;
-    const prokurenci = odpis.dane?.dzial2?.prokurenci ?? [];
+    const p = podstawowe(odpis);
+    const n = naglowek(odpis);
     const lines: string[] = [
-        `=== Reprezentacja KRS ${krs} - ${dp?.nazwa ?? "?"} ===`,
+        `=== Reprezentacja KRS ${krs} - ${p.nazwa ?? BRAK} ===`,
+        `Status: ${statusOdpisu(odpis)}`,
         "",
+        ...liniePrezentacji(odpis.dane),
+        "",
+        `URL rejestru: ${krsUiUrl(krs)}`,
     ];
-    if (reprezentacja?.sposobReprezentacji) {
-        lines.push(`Sposob reprezentacji:`);
-        lines.push(reprezentacja.sposobReprezentacji);
-        lines.push("");
-    }
-    if (reprezentacja?.nazwa) lines.push(`Organ: ${reprezentacja.nazwa}`);
-    if (reprezentacja?.sklad?.length) {
-        lines.push("Sklad zarzadu/wladz:");
-        for (const o of reprezentacja.sklad) {
-            lines.push(`  - ${osobaAsText(o)}`);
-        }
-    }
-    if (prokurenci.length > 0) {
-        lines.push("", "Prokurenci:");
-        for (const p of prokurenci) lines.push(`  - ${osobaAsText(p)}`);
-    }
-    lines.push("", `URL rejestru: ${krsUiUrl(krs)}`);
+    const stan = tekst(n.stanZDnia) ?? tekst(n.dataCzasOdpisu);
+    if (stan) lines.push(`Stan na dzien: ${stan}`);
     return lines.join("\n");
 }
 
@@ -469,15 +274,16 @@ const INSTRUCTIONS = `Ten serwer MCP udostepnia Krajowy Rejestr Sadowy (KRS) prz
 1. \`get_entity\` - odpis aktualny po KRS (np. '0000028860' lub krocej '28860' - auto-padding). Zwraca nazwe, NIP, REGON, adres, kapital, zarzad, prokurentow, status.
 
 ### Tylko reprezentacja
-2. \`get_board\` - skrocony: tylko zarzad + sposob reprezentacji + prokurenci. Szybciej niz get_entity gdy potrzebujesz tylko "kto reprezentuje X".
+2. \`get_board\` - skrocony: tylko organ reprezentacji (sklad + sposob reprezentacji), organy nadzoru i prokurenci. Szybciej niz get_entity gdy potrzebujesz tylko "kto reprezentuje X".
 
 ### Historia zmian
-3. \`get_entity_full\` - odpis pelny ze wszystkimi historycznymi wpisami. Duza odpowiedz, uzywaj kiedy potrzebujesz historii zarzadu / sukcesji.
+3. \`get_entity_full\` - odpis pelny: konektor wylicza z historii wpisow stan BIEZACY (tylko niewykreslone wpisy) + poprzednie nazwy i liczbe wpisow. Pelnej historii nie formatuje (wynik \`degraded\`). Gdy pole nie da sie ustalic - "brak danych", nigdy zgadywanie.
 
 ## Twarde ograniczenia
 
 - **Snapshot in time** - odpis ma date wystawienia. Cytowanie "KRS na dzien YYYY-MM-DD" jest KLUCZOWE. Outdated = blad merytoryczny.
-- **Rejestr P (przedsiebiorcy) vs S (stowarzyszenia)** - default P. Dla fundacji/stowarzyszen uzyj S.
+- **Rejestr P (przedsiebiorcy) vs S (stowarzyszenia, inne organizacje spoleczne i zawodowe, fundacje, SPZOZ)** - default P. Fundacja/stowarzyszenie moze byc w obu (S, a gdy prowadzi dzialalnosc gospodarcza - takze P); przy \`not_found\` sprobuj drugi rejestr.
+- **Dane osob fizycznych sa MASKOWANE PRZEZ ZRODLO** - API KRS zwraca imiona i nazwiska jako pierwsza litere + gwiazdki (np. 'J*** K*******'), PESEL zamaskowany. To nie blad konektora; \`structuredContent.dane_osob_zamaskowane_przez_zrodlo\` = true. Do KYC/AML odeslij do oficjalnego odpisu: https://wyszukiwarka-krs.ms.gov.pl lub https://ekrs.ms.gov.pl. NIE zgaduj pelnych nazwisk.
 - **NIE buduj profili osob fizycznych** - get_board zwraca jak sa, ale agregacja "ktora osoba w ilu zarzadach" to ryzyko RODO (cel przetwarzania). To powinno byc w produkcie z podstawa, NIE w konektorze.
 - **Stateless, bez cache** - kazde wywolanie fresh do MS API.
 - **\`structuredContent.citations\`**: title (nazwa podmiotu), url (krs.ms.gov.pl), krs_number, odpis_date, rejestr. Cytuj w odpowiedzi.
@@ -487,6 +293,7 @@ const INSTRUCTIONS = `Ten serwer MCP udostepnia Krajowy Rejestr Sadowy (KRS) prz
 Tool zwraca \`isError: true\` + tekst z prefixem \`[code]\`; \`structuredContent\` niesie \`error_code\`, \`fault\` (caller/upstream/network/server) i \`retryable\`. Ponawiaj TYLKO przy \`retryable: true\`, i to raz. Kody:
 - \`missing_arg\` - brak \`krs\` (numer 1-10 cyfr wymagany).
 - \`invalid_krs\` - format nieprawidlowy (np. niecyfry, ponad 10 cyfr).
+- \`invalid_rejestr\` - \`rejestr\` inny niz 'P' lub 'S'.
 - \`not_found\` - KRS nie istnieje w danym rejestrze. Sprobuj drugi rejestr (P↔S) lub sprawdz cyfry.
 - \`rate_limited\` - zrodlo ogranicza liczbe zapytan; odczekaj \`retry_after_s\` i ponow raz.
 - \`forbidden\` - API KRS odmowilo dostepu (401/403). NIE ponawiaj, nie obchodz zabezpieczen; powiedz uzytkownikowi.
@@ -500,7 +307,7 @@ Kazdy udany wynik niesie \`structuredContent.provenance\`: \`source\` (URL odpis
 ## Styl odpowiedzi
 
 - Cytuj z data odpisu: "KRS 0000028860 (PKO BP S.A., odpis na 2026-05-25)".
-- Dla zarzadu wymien funkcje + nazwiska + role (Prezes/Czlonek), z disclaimerem o RODO przy publikacji.
+- Dla zarzadu wymien funkcje + nazwiska + role (Prezes/Czlonek), z disclaimerem o RODO przy publikacji. Gdy nazwiska sa zamaskowane przez zrodlo - powiedz to wprost i podaj link do oficjalnego odpisu.
 - NIE wymyslaj nazw firm ani sklad zarzadu - wszystko z \`structuredContent.citations\`.`;
 
 const READ_ONLY_ANNOTATIONS = {
@@ -532,7 +339,7 @@ const TOOLS = [
                 rejestr: {
                     type: "string",
                     description:
-                        "Rejestr: 'P' = przedsiebiorcow (domyslnie), 'S' = stowarzyszen.",
+                        "Rejestr: 'P' = przedsiebiorcow (domyslnie), 'S' = stowarzyszen/fundacji/SPZOZ.",
                     enum: ["P", "S"],
                 },
             },
@@ -543,9 +350,9 @@ const TOOLS = [
         name: "get_entity_full",
         annotations: READ_ONLY_ANNOTATIONS,
         description:
-            "Pobiera ODPIS PELNY z KRS (z historia wpisow - kazda zmiana, kazde " +
-            "wykreslenie, wszystkie poprzednie sklady zarzadu). Wieksza odpowiedz, " +
-            "uzywaj kiedy potrzebujesz historii zmian, nie tylko stanu aktualnego.",
+            "Pobiera ODPIS PELNY z KRS i wylicza z historii wpisow stan biezacy (nazwa, NIP, " +
+            "REGON, status, adres, reprezentacja) + poprzednie nazwy i liczbe wpisow. Pelnej " +
+            "historii (dawne sklady organow) nie formatuje - po nia odeslij do wyszukiwarki KRS.",
         inputSchema: {
             type: "object",
             properties: {
@@ -566,7 +373,9 @@ const TOOLS = [
         name: "get_board",
         annotations: READ_ONLY_ANNOTATIONS,
         description:
-            "SKROCONA wersja: tylko sklad zarzadu + sposob reprezentacji + prokurenci. " +
+            "SKROCONA wersja: tylko sklad zarzadu + sposob reprezentacji + organy nadzoru + prokurenci. " +
+            "UWAGA: API KRS maskuje imiona i nazwiska osob fizycznych (pierwsza litera + gwiazdki) - " +
+            "pelne dane w oficjalnym odpisie na wyszukiwarka-krs.ms.gov.pl. " +
             "Szybciej niz get_entity gdy potrzebujesz tylko 'kto reprezentuje X'. " +
             "Bazuje na odpisie aktualnym.",
         inputSchema: {
@@ -600,7 +409,7 @@ function errorResult(text: string, code: ErrorCode) {
 }
 
 const server = new Server(
-    { name: "mcp-krs", version: "1.2.2" },
+    { name: "mcp-krs", version: "1.3.0" },
     { capabilities: { tools: {} }, instructions: INSTRUCTIONS },
 );
 
@@ -638,10 +447,18 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const { name, arguments: args } = request.params;
     const a = (args ?? {}) as Record<string, unknown>;
     const krsRaw = a.krs;
-    const rejestr =
-        typeof a.rejestr === "string" && (a.rejestr === "P" || a.rejestr === "S")
-            ? a.rejestr
-            : "P";
+    // Rejestr: "P"/"S" bez wzgledu na wielkosc liter; inna wartosc to blad, nie cichy fallback na P.
+    let rejestr = "P";
+    if (a.rejestr !== undefined && a.rejestr !== null && a.rejestr !== "") {
+        const r = String(a.rejestr).trim().toUpperCase();
+        if (r !== "P" && r !== "S") {
+            return errorResult(
+                `parametr 'rejestr' = '${String(a.rejestr)}' nieprawidlowy. Dozwolone: 'P' (przedsiebiorcow) lub 'S' (stowarzyszen, fundacji, SPZOZ).`,
+                "invalid_rejestr",
+            );
+        }
+        rejestr = r;
+    }
 
     if (typeof krsRaw !== "string" || krsRaw.length === 0) {
         return errorResult(
@@ -673,6 +490,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                 return {
                     content: [{ type: "text", text: formatEntity(krs, odpis) }],
                     structuredContent: {
+                        dane_osob_zamaskowane_przez_zrodlo: daneOsobZamaskowane(odpis.dane),
                         citations: [buildCitation(krs, odpis)],
                         provenance: provenance(source, odpis, PROCESSING_ENTITY),
                     },
@@ -687,44 +505,52 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                 );
                 if (!odpis) {
                     return errorResult(
-                        `Brak odpisu pelnego dla KRS ${krs} (rejestr "${rejestr}").`,
+                        `Brak odpisu pelnego dla KRS ${krs} (rejestr "${rejestr}"). Sprobuj drugi rejestr (${rejestr === "P" ? "S" : "P"}).`,
                         "not_found",
                     );
                 }
                 // Do 2026-10-13 odpis pelny szedl przez szablon odpisu aktualnego: tablice
                 // historii drukowaly sie jako "[object Object]", a pusty kontener dzialu 6
-                // dawal "rozwiazana" dla aktywnej spolki. Teraz naglowek z biezacych wpisow
-                // i uczciwe `degraded` - historii wpisow (~430 KB) nie formatujemy.
-                const norm = naglowekZPelnego(odpis);
-                const dp = norm.dane?.dzial1?.danePodmiotu;
+                // dawal "rozwiazana" dla aktywnej spolki. Teraz caly odpis sprowadzamy do stanu
+                // biezacego (migawka: tylko niewykreslone wpisy, najnowszy nrWpisuWprow) i
+                // formatujemy tym samym, odpornym formatterem co odpis aktualny.
+                const biez = migawka(odpis) as Odpis;
+                const dawneNazwy = wartosciHistoryczne(
+                    odpis.dane?.dzial1?.danePodmiotu?.nazwa,
+                    "nazwa",
+                );
                 const partial = {
                     dlaczego:
                         "Odpis pelny niesie historie wszystkich wpisow (setki KB); konektor podaje " +
-                        "tylko biezace dane naglowka podmiotu i status.",
+                        "stan biezacy wyliczony z historii i liste poprzednich nazw.",
                     czego_brakuje:
-                        "Historia wpisow oraz biezacy adres, kapital, reprezentacja i dzialy 3-6 " +
-                        "nie sa sformatowane w tej odpowiedzi.",
+                        "Pelna historia wpisow (dawne sklady organow, zmiany adresu, kapitalu, PKD) " +
+                        "nie jest sformatowana w tej odpowiedzi.",
                     jak_uzupelnic:
-                        "Stan biezacy: `get_entity` i `get_board`; historia wpisow: odpis pelny " +
+                        "Stan biezacy potwierdzisz `get_entity`; pelna historia wpisow: odpis pelny " +
                         `w wyszukiwarce KRS (${krsUiUrl(krs)}).`,
                 };
-                const tekst = [
+                const n = naglowek(odpis);
+                const tekstWyniku = [
                     `Wynik niepelny: ${partial.czego_brakuje} ${partial.dlaczego} ${partial.jak_uzupelnic}`,
                     "",
-                    `=== Odpis pelny KRS ${krs} (naglowek z biezacych wpisow) ===`,
+                    formatEntity(
+                        krs,
+                        biez,
+                        `=== Odpis pelny KRS ${krs} - stan biezacy wyliczony z historii wpisow ===`,
+                    ),
                     "",
-                    `Nazwa        : ${dp?.nazwa ?? "brak biezacego wpisu"}`,
-                    `Forma prawna : ${dp?.formaPrawna ?? "brak biezacego wpisu"}`,
-                    `NIP          : ${dp?.identyfikatory?.nip ?? "brak biezacego wpisu"}`,
-                    `REGON        : ${dp?.identyfikatory?.regon ?? "brak biezacego wpisu"}`,
-                    `Status       : ${detectStatus(norm.dane)}`,
+                    "--- Historia (skrot) ---",
+                    `Liczba wpisow w rejestrze: ${tekst(n.numerOstatniegoWpisu) ?? BRAK}`,
+                    `Poprzednie nazwy: ${dawneNazwy.length ? dawneNazwy.join(" | ") : "brak (lub brak danych)"}`,
                 ].join("\n");
                 return {
-                    content: [{ type: "text", text: tekst }],
+                    content: [{ type: "text", text: tekstWyniku }],
                     structuredContent: {
                         status: "degraded",
                         partial_result: partial,
-                        citations: [buildCitation(krs, norm)],
+                        dane_osob_zamaskowane_przez_zrodlo: daneOsobZamaskowane(biez.dane),
+                        citations: [buildCitation(krs, biez)],
                         provenance: provenance(source, odpis, PROCESSING_ENTITY_FULL),
                     },
                 };
@@ -737,13 +563,17 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                     "OdpisAktualny",
                 );
                 if (!odpis) {
-                    return errorResult(`Brak wpisu o numerze KRS ${krs}.`, "not_found");
+                    return errorResult(
+                        `Brak wpisu o numerze KRS ${krs} w rejestrze "${rejestr}". Sprobuj drugi rejestr (${rejestr === "P" ? "S" : "P"}).`,
+                        "not_found",
+                    );
                 }
                 return {
                     content: [
                         { type: "text", text: formatBoardOnly(krs, odpis) },
                     ],
                     structuredContent: {
+                        dane_osob_zamaskowane_przez_zrodlo: daneOsobZamaskowane(odpis.dane),
                         citations: [buildCitation(krs, odpis)],
                         provenance: provenance(source, odpis, PROCESSING_BOARD),
                     },

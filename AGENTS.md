@@ -10,7 +10,7 @@ One of the 5 MateMatic Polish-law connectors ([`mcp-saos`](https://github.com/ma
 
 ## MateMatic context (HARD CONSTRAINTS)
 
-The repo is maintained by [MateMatic Solutions](https://matematicsolutions.com).
+Originally created by [MateMatic Solutions](https://matematicsolutions.com); this fork is maintained at [github.com/pwasniowski/mcp-krs](https://github.com/pwasniowski/mcp-krs) (npm: `@legal-link/mcp-krs`).
 
 - **KRS data is public** but GDPR applies when combining it with other data (board = natural persons).
 - **Every tool call MUST return `structuredContent.citations`** with: the KRS number, extract date, canonical URL (krs.ms.gov.pl).

@@ -1,0 +1,139 @@
+{
+  "_opis": "Fikstura odpisu pelnego duzej spolki gieldowej (ksztalt wg API KRS OdpisPelny: pola jako tablice historii z nrWpisuWprow/nrWpisuWykr). Dane spolki: NIP/REGON/adres publiczne; kapital, sygnatury, numery wpisow i tresci uproszczone/fikcyjne. Osoby: wylacznie zamaskowane i FIKCYJNE (ksztalt maskowania jak w API KRS). NIE jest to zapis odpowiedzi z zywego API.",
+  "odpis": {
+    "rodzaj": "Pełny",
+    "naglowekP": {
+      "rejestr": "RejP",
+      "numerKRS": "0000028860",
+      "dataCzasOdpisu": "01.12.2026 10:15:00",
+      "stanZDnia": "01.12.2026",
+      "dataRejestracjiWKRS": "05.07.2001",
+      "numerOstatniegoWpisu": 1100,
+      "dataOstatniegoWpisu": "20.11.2026",
+      "oznaczenieSaduDokonujacegoOstatniegoWpisu": "SAD REJONOWY DLA M. ST. WARSZAWY W WARSZAWIE, XIV WYDZIAL GOSPODARCZY KRAJOWEGO REJESTRU SADOWEGO"
+    },
+    "dane": {
+      "dzial1": {
+        "danePodmiotu": {
+          "formaPrawna": [{ "formaPrawna": "SPÓŁKA AKCYJNA", "nrWpisuWprow": "1" }],
+          "identyfikatory": [
+            { "identyfikatory": { "regon": "61018820100000" }, "nrWpisuWprow": "1" },
+            { "identyfikatory": { "nip": "7740001454" }, "nrWpisuWprow": "3" }
+          ],
+          "nazwa": [
+            { "nazwa": "POLSKI KONCERN NAFTOWY ORLEN SPÓŁKA AKCYJNA", "nrWpisuWprow": "1", "nrWpisuWykr": "1000" },
+            { "nazwa": "ORLEN SPÓŁKA AKCYJNA", "nrWpisuWprow": "1000" }
+          ],
+          "czyPosiadaStatusOPP": [{ "czyPosiadaStatusOPP": false, "nrWpisuWprow": "1" }],
+          "czyProwadziDzialalnoscZInnymiPodmiotami": [{ "czyProwadziDzialalnoscZInnymiPodmiotami": false, "nrWpisuWprow": "1" }]
+        },
+        "siedzibaIAdres": {
+          "siedziba": [{ "siedziba": { "kraj": "POLSKA", "wojewodztwo": "MAZOWIECKIE", "powiat": "PŁOCK", "gmina": "PŁOCK", "miejscowosc": "PŁOCK" }, "nrWpisuWprow": "1" }],
+          "adres": [
+            { "adres": { "ulica": "UL. STARA", "nrDomu": "1", "miejscowosc": "PŁOCK", "kodPocztowy": "09-400", "poczta": "PŁOCK", "kraj": "POLSKA" }, "nrWpisuWprow": "1", "nrWpisuWykr": "40" },
+            { "adres": { "ulica": "UL. CHEMIKÓW", "nrDomu": "7", "miejscowosc": "PŁOCK", "kodPocztowy": "09-411", "poczta": "PŁOCK", "kraj": "POLSKA" }, "nrWpisuWprow": "40" }
+          ]
+        },
+        "kapital": {
+          "wysokoscKapitaluZakladowego": [
+            { "wartosc": "500000000,00", "waluta": "PLN", "nrWpisuWprow": "1", "nrWpisuWykr": "990" },
+            { "wartosc": "1450000000,00", "waluta": "PLN", "nrWpisuWprow": "990" }
+          ]
+        }
+      },
+      "dzial2": {
+        "reprezentacja": [
+          {
+            "nazwaOrganu": [{ "nazwaOrganu": "ZARZĄD", "nrWpisuWprow": "1" }],
+            "sposobReprezentacji": [
+              { "sposobReprezentacji": "STARY SPOSOB REPREZENTACJI", "nrWpisuWprow": "1", "nrWpisuWykr": "500" },
+              { "sposobReprezentacji": "DO SKŁADANIA OŚWIADCZEŃ WOLI W IMIENIU SPÓŁKI UPRAWNIONYCH JEST DWÓCH CZŁONKÓW ZARZĄDU ŁĄCZNIE ALBO CZŁONEK ZARZĄDU ŁĄCZNIE Z PROKURENTEM.", "nrWpisuWprow": "500" }
+            ],
+            "sklad": [
+              {
+                "nazwisko": [{ "nazwisko": { "nazwiskoICzlon": "S*******" }, "nrWpisuWprow": "10" }],
+                "imiona": [{ "imiona": { "imie": "A***" }, "nrWpisuWprow": "10" }],
+                "identyfikator": [{ "identyfikator": { "pesel": "6**********" }, "nrWpisuWprow": "10" }],
+                "funkcjaWOrganie": [{ "funkcjaWOrganie": "PREZES ZARZĄDU", "nrWpisuWprow": "10" }],
+                "czyZawieszona": [{ "czyZawieszona": false, "nrWpisuWprow": "10" }],
+                "nrWpisuWprow": "10",
+                "nrWpisuWykr": "1050"
+              },
+              {
+                "nazwisko": [{ "nazwisko": { "nazwiskoICzlon": "N*****" }, "nrWpisuWprow": "1050" }],
+                "imiona": [{ "imiona": { "imie": "B****", "imieDrugie": "C***" }, "nrWpisuWprow": "1050" }],
+                "identyfikator": [{ "identyfikator": { "pesel": "7**********" }, "nrWpisuWprow": "1050" }],
+                "funkcjaWOrganie": [
+                  { "funkcjaWOrganie": "CZŁONEK ZARZĄDU", "nrWpisuWprow": "1050", "nrWpisuWykr": "1060" },
+                  { "funkcjaWOrganie": "PREZES ZARZĄDU", "nrWpisuWprow": "1060" }
+                ],
+                "czyZawieszona": [{ "czyZawieszona": false, "nrWpisuWprow": "1050" }],
+                "nrWpisuWprow": "1050"
+              },
+              {
+                "nazwisko": [{ "nazwisko": { "nazwiskoICzlon": "W*********" }, "nrWpisuWprow": "1055" }],
+                "imiona": [{ "imiona": { "imie": "D*****" }, "nrWpisuWprow": "1055" }],
+                "funkcjaWOrganie": [{ "funkcjaWOrganie": "CZŁONEK ZARZĄDU", "nrWpisuWprow": "1055" }],
+                "nrWpisuWprow": "1055"
+              }
+            ],
+            "nrWpisuWprow": "1"
+          }
+        ],
+        "organNadzoru": [
+          {
+            "nazwa": [{ "nazwa": "RADA NADZORCZA", "nrWpisuWprow": "1" }],
+            "sklad": [
+              {
+                "nazwisko": [{ "nazwisko": { "nazwiskoICzlon": "R****" }, "nrWpisuWprow": "1070" }],
+                "imiona": [{ "imiona": { "imie": "E***" }, "nrWpisuWprow": "1070" }],
+                "nrWpisuWprow": "1070"
+              },
+              {
+                "nazwisko": [{ "nazwisko": { "nazwiskoICzlon": "X****" }, "nrWpisuWprow": "20" }],
+                "imiona": [{ "imiona": { "imie": "Y***" }, "nrWpisuWprow": "20" }],
+                "nrWpisuWprow": "20",
+                "nrWpisuWykr": "900"
+              }
+            ],
+            "nrWpisuWprow": "1"
+          }
+        ],
+        "prokurenci": [
+          {
+            "nazwisko": [{ "nazwisko": { "nazwiskoICzlon": "P*******" }, "nrWpisuWprow": "1080" }],
+            "imiona": [{ "imiona": { "imie": "F****" }, "nrWpisuWprow": "1080" }],
+            "rodzajProkury": [{ "rodzajProkury": "PROKURA ŁĄCZNA", "nrWpisuWprow": "1080" }],
+            "nrWpisuWprow": "1080"
+          },
+          {
+            "nazwisko": [{ "nazwisko": { "nazwiskoICzlon": "Z****" }, "nrWpisuWprow": "30" }],
+            "imiona": [{ "imiona": { "imie": "G***" }, "nrWpisuWprow": "30" }],
+            "rodzajProkury": [{ "rodzajProkury": "PROKURA SAMOISTNA", "nrWpisuWprow": "30" }],
+            "nrWpisuWprow": "30",
+            "nrWpisuWykr": "200"
+          }
+        ]
+      },
+      "dzial3": {
+        "przedmiotDzialalnosci": {
+          "przedmiotPrzewazajacejDzialalnosci": [
+            { "opis": "PRZETWARZANIE ROPY NAFTOWEJ", "kodDzial": "23", "kodKlasa": "20", "kodPodklasa": "Z", "nrWpisuWprow": "1", "nrWpisuWykr": "300" },
+            { "opis": "WYTWARZANIE I PRZETWARZANIE PRODUKTÓW RAFINACJI ROPY NAFTOWEJ", "kodDzial": "19", "kodKlasa": "20", "kodPodklasa": "Z", "nrWpisuWprow": "300" }
+          ],
+          "przedmiotPozostalejDzialalnosci": [
+            { "opis": "SPRZEDAŻ HURTOWA PALIW", "kodDzial": "46", "kodKlasa": "71", "kodPodklasa": "Z", "nrWpisuWprow": "300" },
+            { "opis": "WYTWARZANIE ENERGII ELEKTRYCZNEJ", "kodDzial": "35", "kodKlasa": "11", "kodPodklasa": "Z", "nrWpisuWprow": "300" }
+          ]
+        }
+      },
+      "dzial6": {
+        "rozwiazanieUniewaznienie": { "okreslenieOkolicznosci": [] },
+        "likwidacja": { "likwidatorzy": [] },
+        "polaczeniePodzialPrzeksztalcenie": [
+          { "okreslenieOkolicznosci": "POŁĄCZENIE ZE SPÓŁKĄ PRZEJMOWANĄ (FIKCYJNA TREŚĆ)", "nrWpisuWprow": "990" }
+        ]
+      }
+    }
+  }
+}

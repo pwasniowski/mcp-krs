@@ -11,6 +11,7 @@ export type Fault = "caller" | "upstream" | "network" | "server";
 export type KrsErrorCode =
     | "missing_arg"
     | "invalid_krs"
+    | "invalid_rejestr"
     | "not_found"
     | "rate_limited"
     | "forbidden"
@@ -30,6 +31,11 @@ export const KODY: Record<KrsErrorCode, { fault: Fault; retryable: boolean; coZr
         fault: "caller",
         retryable: false,
         coZrobic: "Numer KRS to 1-10 cyfr, bez liter; zera wiodace sa dopelniane.",
+    },
+    invalid_rejestr: {
+        fault: "caller",
+        retryable: false,
+        coZrobic: "Parametr `rejestr` to 'P' (przedsiebiorcow, domyslnie) albo 'S' (stowarzyszen).",
     },
     not_found: {
         fault: "caller",

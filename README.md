@@ -1,18 +1,36 @@
 # mcp-krs
 
-## Installation (one command)
+## Installation
 
-Published on npm + MCP Registry (`io.github.matematicsolutions/mcp-krs`). Run without cloning:
+Repository: [github.com/pwasniowski/mcp-krs](https://github.com/pwasniowski/mcp-krs) (npm package
+name: `@legal-link/mcp-krs`). Requires Node 18+.
+
+### Run straight from GitHub (no npm release needed)
 
 ```bash
-npx -y @matematicsolutions/mcp-krs
+npx -y github:pwasniowski/mcp-krs
 ```
 
-MCP client configuration (stdio):
+`npx` clones the repo, installs dependencies and builds `dist/` via the `prepare` script, then
+starts the stdio server. Pin a commit or tag with `github:pwasniowski/mcp-krs#<ref>`.
+
+### Claude Desktop
+
+Add to `claude_desktop_config.json` (macOS: `~/Library/Application Support/Claude/`,
+Windows: `%APPDATA%\Claude\`) and restart Claude Desktop:
 
 ```json
-{ "mcpServers": { "mcp-krs": { "command": "npx", "args": ["-y", "@matematicsolutions/mcp-krs"] } } }
+{
+  "mcpServers": {
+    "krs": {
+      "command": "npx",
+      "args": ["-y", "github:pwasniowski/mcp-krs"]
+    }
+  }
+}
 ```
+
+Once published to npm the same works with `"args": ["-y", "@legal-link/mcp-krs"]`.
 
 (Building from source - below.)
 
@@ -36,14 +54,19 @@ against the signing party.
 ## Tools
 
 - **`get_entity(krs, rejestr?)`** - current extract (full entity data).
-- **`get_entity_full(krs, rejestr?)`** - full extract (with entry history).
-- **`get_board(krs, rejestr?)`** - short form: representation only
-  (rules + composition) + commercial proxies (prokurenci).
+- **`get_entity_full(krs, rejestr?)`** - full extract: the current state is computed from the
+  entry history (only entries without `nrWpisuWykr`, latest `nrWpisuWprow`), plus former names
+  and the number of entries. Full history is not formatted (`status: "degraded"`). Fields that
+  cannot be determined print as `brak danych` - never a guessed value; status
+  `rozwiazana`/`likwidacja`/`upadlosc` only from a current, non-struck entry in section 6.
+- **`get_board(krs, rejestr?)`** - short form: representation body (rules + composition),
+  supervisory bodies, commercial proxies (prokurenci).
 
 Parameters:
 - `krs` - 1-10 digits, leading zeros padded automatically
   (`28860` -> `0000028860`).
-- `rejestr` - `P` (entrepreneurs register, default) or `S` (associations register).
+- `rejestr` - `P` (entrepreneurs register, default) or `S` (associations, foundations, SPZOZ);
+  case-insensitive, any other value -> `invalid_rejestr`. On `not_found` try the other register.
 
 Every response contains `structuredContent.citations` with fields:
 `title`, `url` (Ministry of Justice search), `krs`, `nazwa`, `nip`, `regon`,
@@ -93,12 +116,16 @@ echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":
 Should return ORLEN SA, representation rules "two board members
 acting jointly", board composition, commercial proxies (prokurenci) + URL.
 
-## GDPR notes
+## GDPR notes / masked names
 
-The Ministry of Justice API returns **masked** personal data of board members
-in its responses (asterisks in surnames after the 2023 amendment). Patron passes
-this through raw and does not unmask it. For full surnames, the law-firm user
-opens the Ministry of Justice link in a browser after logging in.
+The Ministry of Justice API (`api-krs.ms.gov.pl`) itself returns **masked** personal data of
+natural persons (board members, supervisory board, prokurenci): first letter + asterisks for
+first names and surnames (e.g. `J*** K*******`), masked PESEL. The masking is done by the
+**source**, not by this connector - the connector cannot unmask it. Whenever masked names are
+detected, the tool output says so explicitly (and sets
+`structuredContent.dane_osob_zamaskowane_przez_zrodlo: true`) and points to the official full
+extract for KYC/AML: [wyszukiwarka-krs.ms.gov.pl](https://wyszukiwarka-krs.ms.gov.pl) (free
+current/full extract) or [ekrs.ms.gov.pl](https://ekrs.ms.gov.pl).
 
 ## Lineage
 
@@ -109,7 +136,12 @@ API contract from the official documentation
 
 MIT.
 
-## Part of MateMatic
+## Origin
+
+Forked from [matematicsolutions/mcp-krs](https://github.com/matematicsolutions/mcp-krs)
+(MIT, original copyright retained in [LICENSE](./LICENSE)); maintained at
+[pwasniowski/mcp-krs](https://github.com/pwasniowski/mcp-krs) by Legal Link. The upstream
+project is part of the MateMatic connector family:
 
 This connector queries its source live. It is one of the Polish and EU source connectors bundled in [PATRON](https://github.com/matematicsolutions/patron) and works with any MCP client.
 
