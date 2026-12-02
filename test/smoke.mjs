@@ -73,6 +73,9 @@ let statusAktualny;
   if (!txtFull.includes("610188201")) p.push("odpis pelny bez REGON 610188201");
   if (/rozwi[aą]zan/i.test(String(st ?? ""))) p.push(`status = ${st} (spolka aktywna)`);
   if (/status[^\n]{0,40}rozwi[aą]zan/i.test(txtFull)) p.push("tekst odpisu pelnego podaje status 'rozwiazana'");
+  // Regresja 1.3.1: reprezentacja w odpisie pelnym to lista organow, PKD w { pozycja }.
+  if (/Sklad: brak danych/.test(txtFull)) p.push("odpis pelny: sklad zarzadu = brak danych");
+  if (!/Przewazajacy: \d{2}\.\d{2}\.[A-Z]/.test(txtFull)) p.push("odpis pelny: brak przewazajacego PKD");
   zapisz("get_entity_full: odpis pelny tej samej spolki", "get_entity_full", p);
 }
 {

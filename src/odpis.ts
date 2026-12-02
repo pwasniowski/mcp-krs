@@ -200,7 +200,14 @@ function bezMetryki(o: Record<string, unknown>): Record<string, unknown> {
 export function migawka(x: unknown, klucz?: string): unknown {
     if (Array.isArray(x)) {
         const historia = x.length > 0 && x.every(maMetryke);
-        if (!historia) return x.map((e) => migawka(e)).filter((v) => v !== undefined);
+        if (!historia) {
+            // Lista pozycji (np. sklad w odpisie pelnym: osoby, ktorych KAZDE pole to historia).
+            // Osoba/pozycja, ktorej wszystkie wpisy sa wykreslone, nie jest biezaca -> odpada
+            // (dla ORLEN sklad zarzadu w odpisie pelnym ma 69 osob historycznych).
+            return x
+                .map((e) => migawka(e))
+                .filter((v) => v !== undefined && (jakoObiekt(v) ? maBiezacaTresc(v) : true));
+        }
         const biezace = (x as Record<string, unknown>[])
             .filter((e) => !wykreslony(e))
             .map((e, i) => ({ e, i }))
@@ -333,7 +340,9 @@ export function formatAdres(a: unknown): string {
 }
 
 export function formatPkd(p: unknown): string {
-    const o = jakoObiekt(p);
+    // Odpis pelny: { pozycja: [historia] } -> po migawce { pozycja: {opis, kodDzial...} }.
+    const opak = jakoObiekt(p);
+    const o = jakoObiekt(opak?.pozycja) ?? opak;
     if (!o) return BRAK;
     const kod =
         tekst(o.kodPKD) ??
@@ -393,10 +402,22 @@ function lista<T = unknown>(v: unknown): T[] {
     return Array.isArray(v) ? (v as T[]) : [];
 }
 
+/** Organ reprezentacji: obiekt (odpis aktualny) albo LISTA organow (odpis pelny, zmierzone na zywo). */
+export function organReprezentacji(d2: unknown): Record<string, unknown> | undefined {
+    const r = jakoObiekt(d2)?.reprezentacja;
+    if (Array.isArray(r)) {
+        const organy = r.map(jakoObiekt).filter((o): o is Record<string, unknown> => !!o && maBiezacaTresc(o));
+        if (organy.length === 0) return undefined;
+        // Kilka biezacych organow reprezentacji zdarza sie rzadko; sklad laczymy.
+        return { ...organy[0], sklad: organy.flatMap((o) => lista(o.sklad)) };
+    }
+    return jakoObiekt(r);
+}
+
 /** Wszystkie osoby z dzialu 2 (reprezentacja, organy nadzoru, prokurenci). */
 export function osobyDzialu2(d?: OdpisData): OsobaSkladuOrganu[] {
     const d2 = d?.dzial2;
-    const rep = jakoObiekt(d2?.reprezentacja);
+    const rep = organReprezentacji(d2);
     return [
         ...lista<OsobaSkladuOrganu>(rep?.sklad),
         ...lista<Organ>(d2?.organNadzoru).flatMap((o) => lista<OsobaSkladuOrganu>(jakoObiekt(o)?.sklad)),
@@ -411,7 +432,7 @@ export function daneOsobZamaskowane(d?: OdpisData): boolean {
 /** Linie tekstu dzialu 2: organ reprezentacji, sposob reprezentacji, sklad, organy nadzoru, prokurenci. */
 export function liniePrezentacji(d?: OdpisData): string[] {
     const d2 = d?.dzial2;
-    const rep = jakoObiekt(d2?.reprezentacja);
+    const rep = organReprezentacji(d2);
     const lines: string[] = [];
     lines.push(`Organ reprezentacji : ${tekst(rep?.nazwaOrganu) ?? tekst(rep?.nazwa) ?? BRAK}`);
     lines.push(`Sposob reprezentacji: ${tekst(rep?.sposobReprezentacji) ?? BRAK}`);

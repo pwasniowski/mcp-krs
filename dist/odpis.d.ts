@@ -153,6 +153,8 @@ export declare const NOTA_MASKOWANIE: string;
 export declare function imieNazwisko(o: OsobaSkladuOrganu): string | undefined;
 export declare function czyZamaskowana(o: OsobaSkladuOrganu): boolean;
 export declare function osobaAsText(o: unknown): string;
+/** Organ reprezentacji: obiekt (odpis aktualny) albo LISTA organow (odpis pelny, zmierzone na zywo). */
+export declare function organReprezentacji(d2: unknown): Record<string, unknown> | undefined;
 /** Wszystkie osoby z dzialu 2 (reprezentacja, organy nadzoru, prokurenci). */
 export declare function osobyDzialu2(d?: OdpisData): OsobaSkladuOrganu[];
 export declare function daneOsobZamaskowane(d?: OdpisData): boolean;

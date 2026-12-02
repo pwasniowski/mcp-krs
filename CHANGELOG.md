@@ -3,6 +3,15 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2026-12-02
+
+### Naprawione
+- `get_entity_full`: sklad zarzadu, rada nadzorcza i przewazajace PKD pokazywaly "brak danych".
+  Struktura odpisu PELNEGO zmierzona na zywo (ORLEN): `dzial2.reprezentacja` jest LISTA organow,
+  `sklad` zawiera tez osoby wykreslone (ORLEN: 69 pozycji), a PKD jest opakowane w `{ pozycja: [...] }`.
+  Teraz: biezacy organ, tylko osoby z niewykreslonymi wpisami, PKD rozpakowane.
+  Test regresji `test/odpis-pelny-struktura.test.mjs`, smoke sprawdza sklad i PKD na zywo.
+
 ## [1.3.0] - 2026-12-01
 
 Repozytorium przeniesione do github.com/pwasniowski/mcp-krs, paczka `@legal-link/mcp-krs`.
