@@ -1,6 +1,6 @@
 {
   "name": "@legal-link/mcp-krs",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "MCP server - Polish KRS registry (Krajowy Rejestr Sadowy) via official MS API",
   "main": "dist/index.js",
   "scripts": {

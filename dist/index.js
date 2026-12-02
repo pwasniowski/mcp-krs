@@ -15,6 +15,7 @@
 //
 // structuredContent.citations w kazdej zwrotce - Patron czyta automatycznie.
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.zPelnymTekstem = zPelnymTekstem;
 const index_js_1 = require("@modelcontextprotocol/sdk/server/index.js");
 const stdio_js_1 = require("@modelcontextprotocol/sdk/server/stdio.js");
 const types_js_1 = require("@modelcontextprotocol/sdk/types.js");
@@ -328,7 +329,7 @@ const TOOLS = [
 function errorResult(text, code) {
     return (0, krs_http_js_1.bladJakoWynik)(new krs_http_js_1.KrsError(code, text));
 }
-const server = new index_js_1.Server({ name: "mcp-krs", version: "1.3.1" }, { capabilities: { tools: {} }, instructions: INSTRUCTIONS });
+const server = new index_js_1.Server({ name: "mcp-krs", version: "1.3.2" }, { capabilities: { tools: {} }, instructions: INSTRUCTIONS });
 server.setRequestHandler(types_js_1.ListToolsRequestSchema, async () => ({
     tools: TOOLS.map((t) => ({
         name: t.name,
@@ -350,6 +351,30 @@ async function fetchOdpis(krs, rejestr, typ) {
         throw new krs_http_js_1.KrsError("upstream_shape", `API KRS oddalo JSON bez obiektu 'odpis' (zmiana kontraktu?): ${source}`);
     }
     return { krs: normalized, odpis: data.odpis, source };
+}
+// Claude Code (i niektore inne klienty MCP) pokazuja modelowi TYLKO structuredContent, gdy jest
+// obecne - pelny tekst odpowiedzi (content[].text) wtedy ginie (zgloszone 2026-12-02: sklad zarzadu,
+// tresc przepisu). Dlatego kazdy wynik z structuredContent dostaje w nim tez pole "text" z pelna trescia.
+function zPelnymTekstem(wynik) {
+    const r = wynik;
+    const sc = r?.structuredContent;
+    if (!sc || typeof sc !== "object" || Array.isArray(sc) || !Array.isArray(r.content))
+        return wynik;
+    const tekst = r.content.filter((c) => c?.type === "text" && typeof c.text === "string").map((c) => c.text).join("\n\n");
+    if (!tekst)
+        return wynik;
+    const klucz = "text" in sc ? "tresc_pelna" : "text";
+    r.structuredContent = { [klucz]: tekst, ...sc };
+    return wynik;
+}
+{
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const zarejestruj = server.setRequestHandler.bind(server);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    server.setRequestHandler = (schema, handler) => zarejestruj(schema, schema === types_js_1.CallToolRequestSchema
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ? async (...a) => zPelnymTekstem(await handler(...a))
+        : handler);
 }
 server.setRequestHandler(types_js_1.CallToolRequestSchema, async (request) => {
     const { name, arguments: args } = request.params;

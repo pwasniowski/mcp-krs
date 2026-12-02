@@ -409,7 +409,7 @@ function errorResult(text: string, code: ErrorCode) {
 }
 
 const server = new Server(
-    { name: "mcp-krs", version: "1.3.1" },
+    { name: "mcp-krs", version: "1.3.2" },
     { capabilities: { tools: {} }, instructions: INSTRUCTIONS },
 );
 
@@ -441,6 +441,33 @@ async function fetchOdpis(
         );
     }
     return { krs: normalized, odpis: data.odpis, source };
+}
+
+// Claude Code (i niektore inne klienty MCP) pokazuja modelowi TYLKO structuredContent, gdy jest
+// obecne - pelny tekst odpowiedzi (content[].text) wtedy ginie (zgloszone 2026-12-02: sklad zarzadu,
+// tresc przepisu). Dlatego kazdy wynik z structuredContent dostaje w nim tez pole "text" z pelna trescia.
+export function zPelnymTekstem<T>(wynik: T): T {
+    const r = wynik as unknown as { content?: Array<{ type?: string; text?: string }>; structuredContent?: unknown };
+    const sc = r?.structuredContent;
+    if (!sc || typeof sc !== "object" || Array.isArray(sc) || !Array.isArray(r.content)) return wynik;
+    const tekst = r.content.filter((c) => c?.type === "text" && typeof c.text === "string").map((c) => c.text).join("\n\n");
+    if (!tekst) return wynik;
+    const klucz = "text" in (sc as Record<string, unknown>) ? "tresc_pelna" : "text";
+    r.structuredContent = { [klucz]: tekst, ...(sc as Record<string, unknown>) };
+    return wynik;
+}
+{
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const zarejestruj = server.setRequestHandler.bind(server) as (...a: any[]) => unknown;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (server as any).setRequestHandler = (schema: unknown, handler: (...a: any[]) => unknown) =>
+        zarejestruj(
+            schema,
+            schema === CallToolRequestSchema
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                ? async (...a: any[]) => zPelnymTekstem(await handler(...a))
+                : handler,
+        );
 }
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
