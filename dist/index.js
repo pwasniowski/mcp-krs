@@ -328,7 +328,7 @@ const TOOLS = [
 function errorResult(text, code) {
     return (0, krs_http_js_1.bladJakoWynik)(new krs_http_js_1.KrsError(code, text));
 }
-const server = new index_js_1.Server({ name: "mcp-krs", version: "1.3.0" }, { capabilities: { tools: {} }, instructions: INSTRUCTIONS });
+const server = new index_js_1.Server({ name: "mcp-krs", version: "1.3.1" }, { capabilities: { tools: {} }, instructions: INSTRUCTIONS });
 server.setRequestHandler(types_js_1.ListToolsRequestSchema, async () => ({
     tools: TOOLS.map((t) => ({
         name: t.name,

@@ -409,7 +409,7 @@ function errorResult(text: string, code: ErrorCode) {
 }
 
 const server = new Server(
-    { name: "mcp-krs", version: "1.3.0" },
+    { name: "mcp-krs", version: "1.3.1" },
     { capabilities: { tools: {} }, instructions: INSTRUCTIONS },
 );
 
